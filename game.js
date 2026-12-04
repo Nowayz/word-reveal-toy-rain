@@ -9,6 +9,7 @@ const restartButton = document.querySelector("#restartButton");
 const done = document.querySelector("#done");
 const finalScore = document.querySelector("#finalScore");
 const stageEl = document.querySelector(".stage");
+const fullscreenButton = document.querySelector("#fullscreenButton");
 let canvas = document.querySelector("#rain");
 
 let deck = [];
@@ -769,6 +770,81 @@ window.oncontextmenu = blockContextMenu;
 document.body && (document.body.oncontextmenu = blockContextMenu);
 document.documentElement && (document.documentElement.oncontextmenu = blockContextMenu);
 
+// Zoom blocking. touch-action: none (styles.css) stops pinch and double-tap zoom in
+// Chromium and Firefox; Safari ignores user-scalable=no and also needs its gesture
+// events and multi-finger touchmoves cancelled. Ctrl+wheel is a trackpad pinch.
+function preventZoom(event) {
+  event.preventDefault();
+}
+
+function preventMultiTouchZoom(event) {
+  if (event.touches.length > 1 || (event.scale !== undefined && event.scale !== 1)) {
+    event.preventDefault();
+  }
+}
+
+function preventWheelZoom(event) {
+  if (event.ctrlKey) event.preventDefault();
+}
+
+for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+  document.addEventListener(type, preventZoom, { passive: false });
+}
+document.addEventListener("touchmove", preventMultiTouchZoom, { passive: false });
+window.addEventListener("wheel", preventWheelZoom, { passive: false });
+
+// Fullscreen. The first touch tries to go fullscreen; after that, leaving fullscreen
+// shows a button to go back instead of forcing it on every tap.
+let fullscreenEnteredOnce = false;
+let fullscreenRequestPending = false;
+
+function currentFullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function fullscreenSupported() {
+  const root = document.documentElement;
+  return Boolean(
+    (document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+      (root.requestFullscreen || root.webkitRequestFullscreen)
+  );
+}
+
+async function enterFullscreen() {
+  if (!fullscreenSupported() || currentFullscreenElement() || fullscreenRequestPending) return;
+  const root = document.documentElement;
+  fullscreenRequestPending = true;
+  try {
+    if (root.requestFullscreen) {
+      await root.requestFullscreen({ navigationUI: "hide" });
+    } else {
+      root.webkitRequestFullscreen();
+    }
+  } catch {
+    // Refused (no user gesture, or embedded without permission); the button stays available.
+  } finally {
+    fullscreenRequestPending = false;
+  }
+}
+
+function updateFullscreenButton() {
+  const isFullscreen = Boolean(currentFullscreenElement());
+  if (isFullscreen) fullscreenEnteredOnce = true;
+  fullscreenButton.hidden = isFullscreen || !fullscreenSupported();
+}
+
+// Touch and pen only count as a user gesture on release, so request on pointerup.
+function enterFullscreenOnFirstTouch(event) {
+  if (fullscreenEnteredOnce || event.pointerType === "mouse") return;
+  if (event.target instanceof Node && fullscreenButton.contains(event.target)) return;
+  enterFullscreen();
+}
+
+document.addEventListener("fullscreenchange", updateFullscreenButton);
+document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
+window.addEventListener("pointerup", enterFullscreenOnFirstTouch, { capture: true });
+updateFullscreenButton();
+
 function shuffle(items) {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -786,7 +862,10 @@ function resizeCanvas() {
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   spriteRenderer.resize();
-  rebuildWalls();
+  // While sprites are falling away the walls are gone on purpose; rebuilding them here
+  // (e.g. when fullscreen changes the size) would catch the sprites and Next would never
+  // come back. releaseSprites rebuilds them itself once the sprites have left.
+  if (!releasingSprites) rebuildWalls();
 }
 
 function scheduleCanvasResize() {
@@ -1409,22 +1488,32 @@ function restart() {
   showCard();
 }
 
+// Buttons fire on pointerup rather than click: browsers don't send click for a tap made
+// while another finger is touching the screen. Each pointer is tracked on its own, so a
+// finger resting elsewhere never blocks a press. Clicks without a pointer press (keyboard,
+// assistive tech) still work. The click that follows a pointer press is ignored on every
+// button, not just the pressed one: Next appears where Reveal was, so a late click from a
+// Reveal tap would otherwise land on Next.
+const POINTER_CLICK_DEDUPE_MS = 1000;
+let lastPointerPressAt = -Infinity;
+
 function bindTouchButton(button, handler) {
-  let suppressClick = false;
-  button.addEventListener("pointerup", (event) => {
-    if (event.button !== 0 && event.button !== undefined) return;
-    event.preventDefault();
-    suppressClick = true;
-    handler();
-    window.setTimeout(() => {
-      suppressClick = false;
-    }, 0);
+  const pressedPointers = new Set();
+
+  button.addEventListener("pointerdown", (event) => {
+    if (event.button === 0) pressedPointers.add(event.pointerId);
   });
-  button.addEventListener("click", (event) => {
-    if (suppressClick) {
-      suppressClick = false;
-      return;
-    }
+  button.addEventListener("pointerup", (event) => {
+    if (!pressedPointers.delete(event.pointerId)) return;
+    event.preventDefault();
+    lastPointerPressAt = performance.now();
+    handler();
+  });
+  button.addEventListener("pointercancel", (event) => {
+    pressedPointers.delete(event.pointerId);
+  });
+  button.addEventListener("click", () => {
+    if (performance.now() - lastPointerPressAt < POINTER_CLICK_DEDUPE_MS) return;
     handler();
   });
 }
@@ -1438,15 +1527,13 @@ async function init() {
   restart();
 }
 
-revealButton.addEventListener("click", () => reveal(false));
-missButton.addEventListener("click", () => reveal(true));
-nextButton.addEventListener("click", nextCard);
 window.addEventListener(GAMEPAD_ACTION_EVENT, handleGamepadAction);
 window.addEventListener(GAMEPAD_LETTER_SEQUENCE_EVENT, handleGamepadLetterSequence);
 bindTouchButton(revealButton, () => reveal(false));
 bindTouchButton(missButton, () => reveal(true));
 bindTouchButton(nextButton, () => nextCard());
-restartButton.addEventListener("click", restart);
+bindTouchButton(restartButton, restart);
+bindTouchButton(fullscreenButton, enterFullscreen);
 window.addEventListener("resize", syncLayoutToViewport);
 if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", syncLayoutToViewport);
