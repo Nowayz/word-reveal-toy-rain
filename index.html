@@ -2,12 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <title>Word Reveal Toy Rain</title>
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=2026.12.03.1837" />
     <style>
       html,
       body {
@@ -81,7 +84,7 @@
   <body>
     <main class="game">
       <section class="stage" aria-live="polite">
-        <div class="version-badge" aria-hidden="true">v2026.07.20.1925</div>
+        <div class="version-badge" aria-hidden="true">v2026.12.03.1837</div>
         <div class="progress">
           <span id="roundText">1 / 100</span>
           <span id="scoreText">Score 0</span>
@@ -91,6 +94,18 @@
           <img id="revealImage" alt="" draggable="false" />
         </div>
         <canvas id="rain"></canvas>
+        <button
+          id="fullscreenButton"
+          class="fullscreen-button"
+          type="button"
+          aria-label="Full screen"
+          title="Full screen"
+          hidden
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+          </svg>
+        </button>
       </section>
 
       <section class="controls">
@@ -106,6 +121,6 @@
       </section>
     </main>
     <script src="vendor/matter.min.js"></script>
-    <script src="game.js?v=2026.07.20.1925"></script>
+    <script src="game.js?v=2026.12.03.1837"></script>
   </body>
 </html>

@@ -5,10 +5,18 @@
   color: #21313a;
 }
 
+/*
+ * No element may hand touches to the browser for panning or zooming. If one does, a
+ * second finger (or a resting finger that drifts) starts a browser gesture, every active
+ * touch gets cancelled, and no other taps register until all fingers lift. touch-action
+ * is not inherited and .game/.stage are scroll containers, so it has to be set on every
+ * element rather than only on html/body.
+ */
 * {
   box-sizing: border-box;
   -webkit-user-drag: none;
   user-select: none;
+  touch-action: none;
 }
 
 body {
@@ -27,7 +35,7 @@ body {
     #f5f1e8;
   background-size: 34px 34px;
   -webkit-touch-callout: none;
-  touch-action: auto;
+  touch-action: none;
   -webkit-user-select: none;
   -ms-user-select: none;
   user-select: none;
@@ -43,9 +51,9 @@ html {
   -webkit-user-select: none;
   -ms-user-select: none;
   user-select: none;
-  touch-action: auto;
+  touch-action: none;
   overscroll-behavior: none;
-  -ms-touch-action: auto;
+  -ms-touch-action: none;
 }
 
 .game {
@@ -166,7 +174,7 @@ html {
   border-radius: 0.15em;
   opacity: 0;
   background: transparent;
-  touch-action: manipulation;
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
   outline: none;
 }
@@ -235,8 +243,8 @@ button {
   font-weight: 900;
   cursor: pointer;
   box-shadow: 0 6px 0 #21313a;
-  touch-action: manipulation;
-  -ms-touch-action: manipulation;
+  touch-action: none;
+  -ms-touch-action: none;
 }
 
 button:active {
@@ -251,6 +259,41 @@ button.primary {
 button:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+.fullscreen-button {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 4;
+  width: 52px;
+  height: 52px;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-width: 3px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 0 #21313a;
+}
+
+.fullscreen-button[hidden] {
+  display: none;
+}
+
+.fullscreen-button:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #21313a;
+}
+
+.fullscreen-button svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .done {
@@ -351,6 +394,20 @@ button:disabled {
   button:active {
     transform: translateY(3px);
     box-shadow: 0 1px 0 #21313a;
+  }
+
+  .fullscreen-button {
+    right: 8px;
+    bottom: 8px;
+    width: 46px;
+    height: 46px;
+    border-width: 2px;
+    box-shadow: 0 3px 0 #21313a;
+  }
+
+  .fullscreen-button svg {
+    width: 24px;
+    height: 24px;
   }
 }
 
