@@ -1500,18 +1500,36 @@ let lastPointerPressAt = -Infinity;
 function bindTouchButton(button, handler) {
   const pressedPointers = new Set();
 
+  // The pressed look comes from the "pressed" class rather than :active, which browsers
+  // don't reliably apply to a held finger. The button stays down while any pointer on it
+  // is held.
+  const showPressed = () => button.classList.toggle("pressed", pressedPointers.size > 0);
+  const releasePointer = (event) => {
+    const wasPressed = pressedPointers.delete(event.pointerId);
+    showPressed();
+    return wasPressed;
+  };
+
   button.addEventListener("pointerdown", (event) => {
-    if (event.button === 0) pressedPointers.add(event.pointerId);
+    if (event.button !== 0 || button.disabled) return;
+    pressedPointers.add(event.pointerId);
+    // Keep this pointer's events even if it slides off, so the button always pops back
+    // up on release (touches already behave this way).
+    try {
+      button.setPointerCapture(event.pointerId);
+    } catch {
+      // The pointer may already be gone; pointerup/pointercancel still clear it.
+    }
+    showPressed();
   });
   button.addEventListener("pointerup", (event) => {
-    if (!pressedPointers.delete(event.pointerId)) return;
+    if (!releasePointer(event)) return;
     event.preventDefault();
     lastPointerPressAt = performance.now();
     handler();
   });
-  button.addEventListener("pointercancel", (event) => {
-    pressedPointers.delete(event.pointerId);
-  });
+  button.addEventListener("pointercancel", releasePointer);
+  button.addEventListener("lostpointercapture", releasePointer);
   button.addEventListener("click", () => {
     if (performance.now() - lastPointerPressAt < POINTER_CLICK_DEDUPE_MS) return;
     handler();

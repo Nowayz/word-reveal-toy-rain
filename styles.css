@@ -247,7 +247,9 @@ button {
   -ms-touch-action: none;
 }
 
-button:active {
+/* .pressed is set from pointer events in game.js; :active alone misses held touches. */
+button:active,
+button.pressed:not(:disabled) {
   transform: translateY(4px);
   box-shadow: 0 2px 0 #21313a;
 }
@@ -281,7 +283,8 @@ button:disabled {
   display: none;
 }
 
-.fullscreen-button:active {
+.fullscreen-button:active,
+.fullscreen-button.pressed:not(:disabled) {
   transform: translateY(3px);
   box-shadow: 0 1px 0 #21313a;
 }
@@ -391,7 +394,8 @@ button:disabled {
     box-shadow: 0 4px 0 #21313a;
   }
 
-  button:active {
+  button:active,
+  button.pressed:not(:disabled) {
     transform: translateY(3px);
     box-shadow: 0 1px 0 #21313a;
   }
